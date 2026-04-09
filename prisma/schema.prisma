@@ -1,0 +1,167 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                    String       @id @default(cuid())
+  email                 String       @unique
+  username              String       @unique
+  passwordHash          String?
+  avatar                String?
+  bio                   String?
+  createdAt             DateTime     @default(now())
+  updatedAt             DateTime     @updatedAt
+
+  // Authentication
+  emailVerified         DateTime?
+  oauth_provider        String?
+  oauth_id              String?
+
+  // Gaming relationships
+  gamesAsWhite          Game[]       @relation("WhitePlayer")
+  gamesAsBlack          Game[]       @relation("BlackPlayer")
+  spectatingGames       Game[]       @relation("Spectators")
+  moves                 Move[]
+  messages              Message[]
+  ratings               Rating?
+
+  @@index([email])
+  @@index([username])
+}
+
+model Game {
+  id                    String       @id @default(cuid())
+  status                GameStatus   @default(WAITING_FOR_PLAYER)
+  
+  // Players
+  playerWhiteId         String
+  playerWhite           User         @relation("WhitePlayer", fields: [playerWhiteId], references: [id], onDelete: Cascade)
+  
+  playerBlackId         String?
+  playerBlack           User?        @relation("BlackPlayer", fields: [playerBlackId], references: [id], onDelete: Cascade)
+  
+  // Spectators
+  spectators            User[]       @relation("Spectators")
+  
+  // Game state
+  boardFen              String       @default("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1")
+  pgn                   String       @default("")
+  moveHistory           Move[]
+  
+  // Time control
+  timeControl           TimeControl  @default(RAPID)
+  whiteTimeRemaining    Int?         // in milliseconds
+  blackTimeRemaining    Int?         // in milliseconds
+  
+  // Game result
+  result                GameResult   @default(IN_PROGRESS)
+  winner                String?      // User ID of winner
+  
+  // Metadata
+  gameType              GameType     @default(MULTIPLAYER)
+  difficulty            Difficulty   @default(MEDIUM)
+  createdAt             DateTime     @default(now())
+  startedAt             DateTime?
+  endedAt               DateTime?
+  updatedAt             DateTime     @updatedAt
+  
+  // Messages
+  messages              Message[]
+
+  @@index([playerWhiteId])
+  @@index([playerBlackId])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model Move {
+  id                    String       @id @default(cuid())
+  gameId                String
+  game                  Game         @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  
+  userId                String
+  user                  User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  // Move notation
+  san                   String       // Standard Algebraic Notation (e.g., "e4", "Nf3")
+  uci                   String?      // Universal Chess Interface notation (e.g., "e2e4")
+  fen                   String       // FEN position after the move
+  
+  timestamp             DateTime     @default(now())
+  moveNumber            Int          // Move sequence number
+
+  @@index([gameId])
+  @@index([userId])
+}
+
+model Rating {
+  id                    String       @id @default(cuid())
+  userId                String       @unique
+  user                  User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  elo                   Int          @default(1200)
+  wins                  Int          @default(0)
+  losses                Int          @default(0)
+  draws                 Int          @default(0)
+  
+  updatedAt             DateTime     @updatedAt
+
+  @@index([elo])
+}
+
+model Message {
+  id                    String       @id @default(cuid())
+  gameId                String
+  game                  Game         @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  
+  userId                String
+  user                  User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  content               String
+  createdAt             DateTime     @default(now())
+
+  @@index([gameId])
+  @@index([createdAt])
+}
+
+// Enums
+enum GameStatus {
+  WAITING_FOR_PLAYER
+  ACTIVE
+  FINISHED
+  ABANDONED
+}
+
+enum GameResult {
+  IN_PROGRESS
+  WHITE_WIN
+  BLACK_WIN
+  DRAW
+}
+
+enum GameType {
+  MULTIPLAYER
+  AI
+  PUZZLE
+}
+
+enum TimeControl {
+  BULLET    // 1 | 0+1
+  BLITZ     // 3 | 2 or 5 | 0
+  RAPID     // 10 | 0 or 15 | 10
+  CLASSICAL // 30 | 0 or more
+}
+
+enum Difficulty {
+  EASY
+  MEDIUM
+  HARD
+}

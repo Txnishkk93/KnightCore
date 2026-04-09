@@ -4,7 +4,7 @@ import GitHubProvider from 'next-auth/providers/github';
 import GoogleProvider from 'next-auth/providers/google';
 import { authenticateUser, findOrCreateOAuthUser } from '@/lib/auth';
 
-const handler = NextAuth({
+export const authOptions = {
   providers: [
     CredentialsProvider({
       name: 'Credentials',
@@ -101,6 +101,8 @@ const handler = NextAuth({
   },
 
   secret: process.env.NEXTAUTH_SECRET,
-});
+};
 
-export const { GET, POST } = handler;
+const handler = NextAuth(authOptions);
+
+export { handler as GET, handler as POST };

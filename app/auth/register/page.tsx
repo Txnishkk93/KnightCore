@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { signIn } from 'next-auth/react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card } from '@/components/ui/card';
@@ -53,13 +54,13 @@ export default function RegisterPage() {
       }
 
       // Auto sign in after registration
-      const loginRes = await fetch('/api/auth/callback/credentials', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
+      const result = await signIn('credentials', {
+        redirect: false,
+        email,
+        password,
       });
 
-      if (loginRes.ok) {
+      if (!result?.error) {
         router.push('/');
       } else {
         router.push('/auth/login');
@@ -74,7 +75,7 @@ export default function RegisterPage() {
   const handleOAuthSignIn = async (provider: 'github' | 'google') => {
     setError('');
     try {
-      window.location.href = `/api/auth/signin/${provider}`;
+      await signIn(provider, { callbackUrl: '/' });
     } catch (err) {
       setError('OAuth sign in failed. Please try again.');
     }

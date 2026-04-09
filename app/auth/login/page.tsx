@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { signIn } from 'next-auth/react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card } from '@/components/ui/card';
@@ -20,15 +21,14 @@ export default function LoginPage() {
     setLoading(true);
 
     try {
-      const response = await fetch('/api/auth/callback/credentials', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
+      const result = await signIn('credentials', {
+        redirect: false,
+        email,
+        password,
       });
 
-      if (!response.ok) {
-        const data = await response.json();
-        setError(data.error || 'Invalid credentials');
+      if (result?.error) {
+        setError(result.error || 'Invalid credentials');
       } else {
         router.push('/');
       }
@@ -42,7 +42,7 @@ export default function LoginPage() {
   const handleOAuthSignIn = async (provider: 'github' | 'google') => {
     setError('');
     try {
-      window.location.href = `/api/auth/signin/${provider}`;
+      await signIn(provider, { callbackUrl: '/' });
     } catch (err) {
       setError('OAuth sign in failed. Please try again.');
     }

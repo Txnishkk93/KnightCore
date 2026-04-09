@@ -10,11 +10,11 @@ import { Input } from '@/components/ui/input';
 
 interface UserProfile {
   id: string;
-  username: string;
+  username?: string;
   email: string;
   avatar?: string;
   bio?: string;
-  ratings: { elo: number; wins: number; losses: number; draws: number };
+  ratings?: { elo: number; wins: number; losses: number; draws: number } | null;
   gamesAsWhite: any[];
   gamesAsBlack: any[];
   createdAt: string;
@@ -99,16 +99,19 @@ export default function ProfilePage() {
     );
   }
 
-  const allGames = [...profile.gamesAsWhite, ...profile.gamesAsBlack].sort(
+  const allGames = [
+    ...(profile.gamesAsWhite || []),
+    ...(profile.gamesAsBlack || []),
+  ].sort(
     (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
   );
 
   const winRate =
-    profile.ratings.wins + profile.ratings.losses + profile.ratings.draws === 0
+    (profile.ratings?.wins || 0) + (profile.ratings?.losses || 0) + (profile.ratings?.draws || 0) === 0
       ? 0
       : Math.round(
-          (profile.ratings.wins /
-            (profile.ratings.wins + profile.ratings.losses + profile.ratings.draws)) *
+          ((profile.ratings?.wins || 0) /
+            ((profile.ratings?.wins || 0) + (profile.ratings?.losses || 0) + (profile.ratings?.draws || 0))) *
             100,
         );
 
@@ -121,11 +124,11 @@ export default function ProfilePage() {
               <Avatar className="h-24 w-24">
                 <AvatarImage src={profile.avatar} />
                 <AvatarFallback className="text-xl">
-                  {profile.username.slice(0, 2).toUpperCase()}
+                  {(profile.username || 'U').slice(0, 2).toUpperCase()}
                 </AvatarFallback>
               </Avatar>
               <div>
-                <h1 className="text-4xl font-bold mb-2">{profile.username}</h1>
+                <h1 className="text-4xl font-bold mb-2">{profile.username || 'User'}</h1>
                 <p className="text-muted-foreground mb-4">{profile.email}</p>
                 <div className="text-sm text-muted-foreground">
                   Member since {new Date(profile.createdAt).toLocaleDateString()}
@@ -164,7 +167,7 @@ export default function ProfilePage() {
         <div className="grid md:grid-cols-2 gap-6 mb-6">
           <Card className="p-6">
             <h3 className="text-lg font-semibold mb-4">Rating</h3>
-            <div className="text-5xl font-bold text-primary mb-2">{profile.ratings.elo}</div>
+            <div className="text-5xl font-bold text-primary mb-2">{profile.ratings?.elo || 1200}</div>
             <p className="text-muted-foreground">Your current ELO rating</p>
           </Card>
 
@@ -172,8 +175,8 @@ export default function ProfilePage() {
             <h3 className="text-lg font-semibold mb-4">Win Rate</h3>
             <div className="text-5xl font-bold mb-2">{winRate}%</div>
             <p className="text-muted-foreground">
-              {profile.ratings.wins} wins out of{' '}
-              {profile.ratings.wins + profile.ratings.losses + profile.ratings.draws} games
+              {profile.ratings?.wins || 0} wins out of{' '}
+              {(profile.ratings?.wins || 0) + (profile.ratings?.losses || 0) + (profile.ratings?.draws || 0)} games
             </p>
           </Card>
         </div>
@@ -183,15 +186,15 @@ export default function ProfilePage() {
           <h3 className="text-lg font-semibold mb-4">Game Statistics</h3>
           <div className="grid grid-cols-3 gap-4">
             <div className="text-center">
-              <p className="text-3xl font-bold text-green-600">{profile.ratings.wins}</p>
+              <p className="text-3xl font-bold text-green-600">{profile.ratings?.wins || 0}</p>
               <p className="text-sm text-muted-foreground">Wins</p>
             </div>
             <div className="text-center">
-              <p className="text-3xl font-bold text-red-600">{profile.ratings.losses}</p>
+              <p className="text-3xl font-bold text-red-600">{profile.ratings?.losses || 0}</p>
               <p className="text-sm text-muted-foreground">Losses</p>
             </div>
             <div className="text-center">
-              <p className="text-3xl font-bold text-gray-600">{profile.ratings.draws}</p>
+              <p className="text-3xl font-bold text-gray-600">{profile.ratings?.draws || 0}</p>
               <p className="text-sm text-muted-foreground">Draws</p>
             </div>
           </div>

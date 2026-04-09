@@ -21,13 +21,13 @@ interface UserProfile {
 }
 
 export default function ProfilePage() {
-  const { session, isLoading: status } = useAuth();
+  const { session, isLoading: isAuthLoading } = useAuth();
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isEditing, setIsEditing] = useState(false);
   const [bio, setBio] = useState('');
 
-  if (status === 'unauthenticated') {
+  if (!session && !isAuthLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <Card className="p-8 max-w-md">

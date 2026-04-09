@@ -120,7 +120,8 @@ export default function PlayPage() {
       });
 
       const game = await res.json();
-      router.push(`/play/${game.id}`);
+      const destination = roomId.trim() || game.roomId || game.id;
+      router.push(`/play/${destination}`);
     } catch (error) {
       console.error('Failed to create room:', error);
       setIsCreating(false);

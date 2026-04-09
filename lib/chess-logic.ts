@@ -29,14 +29,14 @@ export class ChessGame {
    * Get all legal moves from current position
    */
   getMoves(options?: { square?: string; verbose?: boolean }) {
-    return this.chess.moves(options);
+    return this.chess.moves(options as any) as any[];
   }
 
   /**
    * Get all legal moves with detailed move information
    */
   getMovesDetailed() {
-    return this.chess.moves({ verbose: true });
+    return this.chess.moves({ verbose: true } as any) as any[];
   }
 
   /**
@@ -44,7 +44,16 @@ export class ChessGame {
    */
   makeMove(move: string | { from: string; to: string; promotion?: string }): boolean {
     try {
-      const result = this.chess.move(move, { sloppy: false });
+      const normalizedMove =
+        typeof move === 'string' && /^[a-h][1-8][a-h][1-8][qrbn]?$/i.test(move)
+          ? {
+              from: move.slice(0, 2),
+              to: move.slice(2, 4),
+              promotion: move.length === 5 ? move[4].toLowerCase() : undefined,
+            }
+          : move;
+
+      const result = this.chess.move(normalizedMove as any);
       return result !== null;
     } catch (error) {
       return false;
@@ -55,9 +64,14 @@ export class ChessGame {
    * Validate if a move is legal
    */
   isValidMove(move: string | { from: string; to: string; promotion?: string }): boolean {
-    const moves = this.getMoves({ verbose: true });
+    const moves = this.getMovesDetailed() as any[];
     if (typeof move === 'string') {
-      return moves.some((m) => m.san === move);
+      return moves.some(
+        (m) =>
+          m.san === move ||
+          `${m.from}${m.to}`.toLowerCase() === move.toLowerCase() ||
+          `${m.from}${m.to}${m.promotion || ''}`.toLowerCase() === move.toLowerCase(),
+      );
     } else {
       return moves.some((m) => m.from === move.from && m.to === move.to);
     }

@@ -10,8 +10,13 @@ export async function GET(
   try {
     const { id } = await params;
 
-    const game = await db.game.findUnique({
-      where: { id },
+    const game = await db.game.findFirst({
+      where: {
+        OR: [
+          { id },
+          { roomId: id },
+        ],
+      },
       include: {
         playerWhite: {
           select: {
@@ -80,11 +85,20 @@ export async function PATCH(
     }
 
     const { id } = await params;
-    const { playerBlackId, status, result, winner } = await request.json();
+    const { playerBlackId, status, result, winner, join } = await request.json();
 
     // Verify user is part of the game
-    const game = await db.game.findUnique({
-      where: { id },
+    const game = await db.game.findFirst({
+      where: {
+        OR: [
+          { id },
+          { roomId: id },
+        ],
+      },
+      include: {
+        playerWhite: true,
+        playerBlack: true,
+      },
     });
 
     if (!game) {
@@ -92,11 +106,42 @@ export async function PATCH(
     }
 
     if (game.playerWhiteId !== session.user.id && game.playerBlackId !== session.user.id) {
+      if (!game.playerBlackId && game.status === 'WAITING_FOR_PLAYER' && join) {
+        const updatedGame = await db.game.update({
+          where: { id: game.id },
+          data: {
+            playerBlackId: session.user.id,
+            status: 'ACTIVE',
+            startedAt: new Date(),
+          },
+          include: {
+            playerWhite: {
+              select: {
+                id: true,
+                username: true,
+                avatar: true,
+                ratings: true,
+              },
+            },
+            playerBlack: {
+              select: {
+                id: true,
+                username: true,
+                avatar: true,
+                ratings: true,
+              },
+            },
+          },
+        });
+
+        return NextResponse.json(updatedGame);
+      }
+
       return NextResponse.json({ message: 'Unauthorized' }, { status: 403 });
     }
 
     const updatedGame = await db.game.update({
-      where: { id },
+      where: { id: game.id },
       data: {
         ...(playerBlackId && { playerBlackId }),
         ...(status && { status }),

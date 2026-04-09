@@ -59,15 +59,18 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
     }
 
-    const { gameType, timeControl, difficulty } = await request.json();
+    const { gameType, timeControl, difficulty, roomId } = await request.json();
 
+    const isAI = gameType === 'AI';
     const game = await db.game.create({
       data: {
         playerWhiteId: session.user.id,
         gameType: gameType || 'MULTIPLAYER',
         timeControl: timeControl || 'RAPID',
         difficulty: difficulty || 'MEDIUM',
-        status: 'WAITING_FOR_PLAYER',
+        roomId: roomId?.trim() || undefined,
+        status: isAI ? 'ACTIVE' : 'WAITING_FOR_PLAYER',
+        startedAt: isAI ? new Date() : undefined,
       },
       include: {
         playerWhite: {

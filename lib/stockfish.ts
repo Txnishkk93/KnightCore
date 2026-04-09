@@ -94,7 +94,7 @@ export function getStockfishEngine(difficulty: 'EASY' | 'MEDIUM' | 'HARD' = 'MED
 export async function getAIMove(
   fen: string,
   difficulty: 'EASY' | 'MEDIUM' | 'HARD' = 'MEDIUM',
-  legalMoves: any[] = [],
+  legalMoves: string[] = [],
 ): Promise<string> {
   const engine = getStockfishEngine(difficulty);
 
@@ -102,14 +102,16 @@ export async function getAIMove(
     return 'e2e4'; // Default fallback
   }
 
-  // For easy mode, pick a random move
   if (difficulty === 'EASY') {
     return legalMoves[Math.floor(Math.random() * legalMoves.length)];
   }
 
-  // For medium and hard, use engine evaluation
   const bestMove = await engine.getBestMove(fen);
-  return bestMove;
+  if (legalMoves.includes(bestMove)) {
+    return bestMove;
+  }
+
+  return legalMoves[Math.floor(Math.random() * legalMoves.length)];
 }
 
 /**

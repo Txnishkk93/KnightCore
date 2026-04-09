@@ -3,6 +3,7 @@ import { getServerSession } from 'next-auth/next';
 import { authOptions } from '../auth/[...nextauth]/route';
 import { db } from '@/lib/db';
 import { ChessGame } from '@/lib/chess-logic';
+import { getAIMove } from '@/lib/stockfish';
 
 export async function POST(request: NextRequest) {
   try {
@@ -54,10 +55,14 @@ export async function POST(request: NextRequest) {
     const newFen = chessGame.getFen();
 
     // Determine move notation
-    const allMoves = new ChessGame(game.boardFen).getMovesDetailed();
+    const allMoves = new ChessGame(game.boardFen).getMovesDetailed() as any[];
     const moveData = allMoves.find((m) => {
       if (typeof move === 'string') {
-        return m.san === move;
+        return (
+          m.san === move ||
+          `${m.from}${m.to}`.toLowerCase() === move.toLowerCase() ||
+          `${m.from}${m.to}${m.promotion || ''}`.toLowerCase() === move.toLowerCase()
+        );
       } else {
         return m.from === move.from && m.to === move.to;
       }
@@ -90,21 +95,69 @@ export async function POST(request: NextRequest) {
       gameResult = 'DRAW';
     }
 
+    let finalFen = newFen;
+    let finalPgn = chessGame.getPgn();
+    let finalGameStatus = gameStatus;
+    let finalGameResult = gameResult;
+
+    if (
+      game.gameType === 'AI' &&
+      !game.playerBlackId &&
+      session.user.id === game.playerWhiteId &&
+      finalGameStatus === 'ACTIVE'
+    ) {
+      const aiChessGame = new ChessGame(newFen);
+      const aiLegalMoves = aiChessGame.getMovesDetailed() as any[];
+      const legalUciMoves = aiLegalMoves.map((m) => m.uci || `${m.from}${m.to}`);
+      const aiMove = await getAIMove(newFen, game.difficulty, legalUciMoves);
+
+      if (aiMove && aiChessGame.isValidMove(aiMove)) {
+        aiChessGame.makeMove(aiMove);
+        const aiFen = aiChessGame.getFen();
+        const aiMoveData = aiLegalMoves.find(
+          (m) => (m.uci || `${m.from}${m.to}`).toLowerCase() === aiMove.toLowerCase(),
+        );
+
+        await db.move.create({
+          data: {
+            gameId,
+            userId: session.user.id,
+            san: aiMoveData?.san || aiMove,
+            uci: aiMoveData?.uci || aiMove,
+            fen: aiFen,
+            moveNumber: game.moveHistory.length + 2,
+          },
+        });
+
+        const aiStatus = aiChessGame.getStatus();
+        if (aiStatus.isCheckmate) {
+          finalGameStatus = 'FINISHED';
+          finalGameResult = aiChessGame.getTurn() === 'w' ? 'BLACK_WIN' : 'WHITE_WIN';
+        } else if (aiStatus.isStalemate) {
+          finalGameStatus = 'FINISHED';
+          finalGameResult = 'DRAW';
+        }
+
+        finalFen = aiFen;
+        finalPgn = aiChessGame.getPgn();
+      }
+    }
+
     await db.game.update({
       where: { id: gameId },
       data: {
-        boardFen: newFen,
-        pgn: chessGame.getPgn(),
-        status: gameStatus,
-        result: gameResult,
+        boardFen: finalFen,
+        pgn: finalPgn,
+        status: finalGameStatus,
+        result: finalGameResult,
       },
     });
 
     return NextResponse.json({
       move: savedMove,
-      gameStatus,
-      gameResult,
-      fen: newFen,
+      gameStatus: finalGameStatus,
+      gameResult: finalGameResult,
+      fen: finalFen,
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Failed to make move';

@@ -14,7 +14,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Get legal moves
-    const moves = getLegalMoves(fen);
+    const moves = getLegalMoves(fen) as any[];
     const legalMoves = moves.map((m) => m.uci || `${m.from}${m.to}`);
 
     if (legalMoves.length === 0) {

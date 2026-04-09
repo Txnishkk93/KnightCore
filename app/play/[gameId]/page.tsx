@@ -18,6 +18,7 @@ interface GameData {
   boardFen: string;
   status: string;
   result: string;
+  gameType: string;
   moveHistory: any[];
   messages: any[];
   whiteTimeRemaining?: number;
@@ -34,6 +35,7 @@ export default function GamePage() {
   const [game, setGame] = useState<GameData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isMakingMove, setIsMakingMove] = useState(false);
+  const [isJoining, setIsJoining] = useState(false);
 
   useEffect(() => {
     fetchGame();
@@ -90,6 +92,30 @@ export default function GamePage() {
     },
     [gameId, isMakingMove, game],
   );
+
+  const handleJoinGame = async () => {
+    if (!game) return;
+
+    setIsJoining(true);
+    try {
+      const res = await fetch(`/api/games/${gameId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ join: true }),
+      });
+
+      if (res.ok) {
+        await fetchGame();
+      } else {
+        const data = await res.json();
+        console.error('Failed to join game:', data);
+      }
+    } catch (error) {
+      console.error('Failed to join game:', error);
+    } finally {
+      setIsJoining(false);
+    }
+  };
 
   const handleSendMessage = async (content: string) => {
     try {
@@ -152,9 +178,15 @@ export default function GamePage() {
     session?.user?.id === game.playerWhite.id || session?.user?.id === game.playerBlack?.id;
   const isWhiteToMove = game.boardFen.includes(' w ');
   const canMove =
-    isPlayerInGame &&
-    ((isWhiteToMove && session?.user?.id === game.playerWhite.id) ||
-      (!isWhiteToMove && session?.user?.id === game.playerBlack?.id));
+    (game.gameType === 'AI' && session?.user?.id === game.playerWhite.id) ||
+    (isPlayerInGame &&
+      ((isWhiteToMove && session?.user?.id === game.playerWhite.id) ||
+        (!isWhiteToMove && session?.user?.id === game.playerBlack?.id)));
+
+  const canJoinGame =
+    game.status === 'WAITING_FOR_PLAYER' &&
+    !game.playerBlack?.id &&
+    session?.user?.id !== game.playerWhite.id;
 
   return (
     <main className="min-h-screen bg-gradient-to-br from-background via-background to-muted p-4">
@@ -175,6 +207,18 @@ export default function GamePage() {
             />
 
             {/* Chess Board */}
+            {canJoinGame && (
+              <Card className="p-4 mb-4 bg-red-950/10 border border-red-500/20">
+                <div className="flex flex-col gap-3">
+                  <p className="text-sm text-red-200">
+                    This game is waiting for an opponent. Join to start the match.
+                  </p>
+                  <Button onClick={handleJoinGame} disabled={isJoining} className="w-full">
+                    {isJoining ? 'Joining...' : 'Join Game'}
+                  </Button>
+                </div>
+              </Card>
+            )}
             <ChessBoard
               fen={game.boardFen}
               onMove={handleMove}

@@ -52,6 +52,14 @@ export function ChessBoard({
     setBoard(game.getBoard());
   }, [currentFen]);
 
+  useEffect(() => {
+    if (fen && fen !== currentFen) {
+      setCurrentFen(fen);
+      setSelectedSquare(null);
+      setLegalMoves([]);
+    }
+  }, [fen, currentFen]);
+
   const handleSquareClick = (file: number, rank: number) => {
     if (disabled) return;
 

@@ -47,6 +47,7 @@ model Game {
   
   playerBlackId         String?
   playerBlack           User?        @relation("BlackPlayer", fields: [playerBlackId], references: [id], onDelete: Cascade)
+  roomId                String?      @unique
   
   // Spectators
   spectators            User[]       @relation("Spectators")
